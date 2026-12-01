@@ -59540,6 +59540,7 @@ const path = __importStar(__nccwpck_require__(1017));
 const fs = __importStar(__nccwpck_require__(7147));
 const os = __importStar(__nccwpck_require__(2037));
 const package_info_1 = __nccwpck_require__(6592);
+const upload_progress_1 = __nccwpck_require__(4970);
 let octokit;
 const main = () => __awaiter(void 0, void 0, void 0, function* () {
     var _a, _b;
@@ -59666,15 +59667,15 @@ const main = () => __awaiter(void 0, void 0, void 0, function* () {
         if (apkInfo) {
             core.info(`Uploading APK: ${apkInfo.filePath}...`);
             const resolvedApkPath = resolvePath(apkInfo.filePath);
-            const uploadApkResponse = yield androidPublisherClient.edits.apks.upload({
+            const uploadApkResponse = yield (0, upload_progress_1.uploadWithProgress)(resolvedApkPath, body => androidPublisherClient.edits.apks.upload({
                 auth: auth,
                 editId: editId,
                 packageName: apkInfo.packageName,
                 media: {
                     mimeType: 'application/octet-stream',
-                    body: fs.createReadStream(resolvedApkPath),
+                    body,
                 }
-            });
+            }));
             if (!uploadApkResponse.ok)
                 throw new Error(`Failed to upload APK ${apkInfo.filePath}: ${uploadApkResponse.statusText}`);
             if (!uploadApkResponse.data.versionCode)
@@ -59715,15 +59716,15 @@ const main = () => __awaiter(void 0, void 0, void 0, function* () {
         }
         if (aabInfo) {
             core.info(`Uploading AAB: ${aabInfo.filePath}...`);
-            const uploadBundleResponse = yield androidPublisherClient.edits.bundles.upload({
+            const uploadBundleResponse = yield (0, upload_progress_1.uploadWithProgress)(aabInfo.filePath, body => androidPublisherClient.edits.bundles.upload({
                 auth: auth,
                 editId: editId,
                 packageName: aabInfo.packageName,
                 media: {
                     mimeType: 'application/octet-stream',
-                    body: fs.createReadStream(aabInfo.filePath),
+                    body,
                 }
-            });
+            }));
             if (!uploadBundleResponse.ok)
                 throw new Error(`Failed to upload AAB ${aabInfo.filePath}: ${uploadBundleResponse.statusText}`);
             if (!uploadBundleResponse.data.versionCode)
@@ -60121,6 +60122,103 @@ exports.PackageInfo = PackageInfo;
 
 /***/ }),
 
+/***/ 4970:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+};
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.uploadWithProgress = uploadWithProgress;
+const core = __importStar(__nccwpck_require__(2186));
+const promises_1 = __nccwpck_require__(3292);
+const path_1 = __nccwpck_require__(1017);
+const progressIntervalMs = 5000;
+const bytesPerMebibyte = 1024 * 1024;
+function uploadWithProgress(filePath, upload) {
+    return __awaiter(this, void 0, void 0, function* () {
+        const file = yield (0, promises_1.open)(filePath, 'r');
+        try {
+            const { size: totalBytes } = yield file.stat();
+            const body = file.createReadStream();
+            let lastSampleTime = performance.now();
+            let lastReportedBytes = 0;
+            const reportProgress = (complete) => {
+                const now = performance.now();
+                const elapsedSeconds = (now - lastSampleTime) / 1000;
+                lastSampleTime = now;
+                const bytesSent = body.bytesRead;
+                if (!complete && bytesSent === lastReportedBytes)
+                    return;
+                const rate = elapsedSeconds > 0 ? (bytesSent - lastReportedBytes) / bytesPerMebibyte / elapsedSeconds : 0;
+                const percentage = totalBytes > 0 ? Math.min(100, bytesSent / totalBytes * 100) : 100;
+                const status = complete ? ', awaiting Google Play response' : '';
+                core.info(`Upload progress for ${(0, path_1.basename)(filePath)}: ${bytesSent}/${totalBytes} bytes streamed (${percentage.toFixed(1)}%) at ${rate.toFixed(2)} MiB/s${status}`);
+                lastReportedBytes = bytesSent;
+            };
+            const interval = setInterval(() => reportProgress(false), progressIntervalMs);
+            body.once('end', () => {
+                clearInterval(interval);
+                reportProgress(true);
+            });
+            try {
+                return yield upload(body);
+            }
+            finally {
+                clearInterval(interval);
+                body.destroy();
+            }
+        }
+        finally {
+            yield file.close();
+        }
+    });
+}
+
+
+/***/ }),
+
 /***/ 4978:
 /***/ ((module) => {
 
@@ -60198,6 +60296,14 @@ module.exports = require("events");
 
 "use strict";
 module.exports = require("fs");
+
+/***/ }),
+
+/***/ 3292:
+/***/ ((module) => {
+
+"use strict";
+module.exports = require("fs/promises");
 
 /***/ }),
 
