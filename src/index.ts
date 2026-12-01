@@ -11,6 +11,7 @@ import * as os from 'os';
 
 import { PackageInfo } from './package-info';
 import { Metadata } from './metadata';
+import { uploadWithProgress } from './upload-progress';
 import {
     getExpansionFileType,
     getLatestVersion,
@@ -162,15 +163,15 @@ const main = async () => {
         if (apkInfo) {
             core.info(`Uploading APK: ${apkInfo.filePath}...`);
             const resolvedApkPath = resolvePath(apkInfo.filePath);
-            const uploadApkResponse = await androidPublisherClient.edits.apks.upload({
+            const uploadApkResponse = await uploadWithProgress(resolvedApkPath, body => androidPublisherClient.edits.apks.upload({
                 auth: auth,
                 editId: editId,
                 packageName: apkInfo.packageName,
                 media: {
                     mimeType: 'application/octet-stream',
-                    body: fs.createReadStream(resolvedApkPath),
+                    body,
                 }
-            });
+            }));
 
             if (!uploadApkResponse.ok) throw new Error(`Failed to upload APK ${apkInfo.filePath}: ${uploadApkResponse.statusText}`);
             if (!uploadApkResponse.data.versionCode) throw new Error(`Failed to retrieve version code from uploaded APK ${apkInfo.filePath}.`);
@@ -208,15 +209,15 @@ const main = async () => {
 
         if (aabInfo) {
             core.info(`Uploading AAB: ${aabInfo.filePath}...`);
-            const uploadBundleResponse = await androidPublisherClient.edits.bundles.upload({
+            const uploadBundleResponse = await uploadWithProgress(aabInfo.filePath, body => androidPublisherClient.edits.bundles.upload({
                 auth: auth,
                 editId: editId,
                 packageName: aabInfo.packageName,
                 media: {
                     mimeType: 'application/octet-stream',
-                    body: fs.createReadStream(aabInfo.filePath),
+                    body,
                 }
-            });
+            }));
 
             if (!uploadBundleResponse.ok) throw new Error(`Failed to upload AAB ${aabInfo.filePath}: ${uploadBundleResponse.statusText}`);
             if (!uploadBundleResponse.data.versionCode) throw new Error(`Failed to retrieve version code from uploaded AAB ${aabInfo.filePath}.`);

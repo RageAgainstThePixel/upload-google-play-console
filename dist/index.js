@@ -68298,6 +68298,52 @@ class PackageInfo {
     }
 }
 
+;// CONCATENATED MODULE: external "fs/promises"
+const external_fs_promises_namespaceObject = require("fs/promises");
+;// CONCATENATED MODULE: ./src/upload-progress.ts
+
+
+
+const progressIntervalMs = 5_000;
+const bytesPerMebibyte = 1024 * 1024;
+async function uploadWithProgress(filePath, upload) {
+    const file = await (0,external_fs_promises_namespaceObject.open)(filePath, 'r');
+    try {
+        const { size: totalBytes } = await file.stat();
+        const body = file.createReadStream();
+        let lastSampleTime = performance.now();
+        let lastReportedBytes = 0;
+        const reportProgress = (complete) => {
+            const now = performance.now();
+            const elapsedSeconds = (now - lastSampleTime) / 1000;
+            lastSampleTime = now;
+            const bytesSent = body.bytesRead;
+            if (!complete && bytesSent === lastReportedBytes)
+                return;
+            const rate = elapsedSeconds > 0 ? (bytesSent - lastReportedBytes) / bytesPerMebibyte / elapsedSeconds : 0;
+            const percentage = totalBytes > 0 ? Math.min(100, bytesSent / totalBytes * 100) : 100;
+            const status = complete ? ', awaiting Google Play response' : '';
+            info(`Upload progress for ${(0,external_path_.basename)(filePath)}: ${bytesSent}/${totalBytes} bytes streamed (${percentage.toFixed(1)}%) at ${rate.toFixed(2)} MiB/s${status}`);
+            lastReportedBytes = bytesSent;
+        };
+        const interval = setInterval(() => reportProgress(false), progressIntervalMs);
+        body.once('end', () => {
+            clearInterval(interval);
+            reportProgress(true);
+        });
+        try {
+            return await upload(body);
+        }
+        finally {
+            clearInterval(interval);
+            body.destroy();
+        }
+    }
+    finally {
+        await file.close();
+    }
+}
+
 ;// CONCATENATED MODULE: ./src/utilities.ts
 
 function parseUserFraction(input) {
@@ -68332,6 +68378,7 @@ function getLatestVersion(versions) {
 }
 
 ;// CONCATENATED MODULE: ./src/index.ts
+
 
 
 
@@ -68463,15 +68510,15 @@ const main = async () => {
         if (apkInfo) {
             info(`Uploading APK: ${apkInfo.filePath}...`);
             const resolvedApkPath = resolvePath(apkInfo.filePath);
-            const uploadApkResponse = await androidPublisherClient.edits.apks.upload({
+            const uploadApkResponse = await uploadWithProgress(resolvedApkPath, body => androidPublisherClient.edits.apks.upload({
                 auth: auth,
                 editId: editId,
                 packageName: apkInfo.packageName,
                 media: {
                     mimeType: 'application/octet-stream',
-                    body: external_fs_.createReadStream(resolvedApkPath),
+                    body,
                 }
-            });
+            }));
             if (!uploadApkResponse.ok)
                 throw new Error(`Failed to upload APK ${apkInfo.filePath}: ${uploadApkResponse.statusText}`);
             if (!uploadApkResponse.data.versionCode)
@@ -68507,15 +68554,15 @@ const main = async () => {
         }
         if (aabInfo) {
             info(`Uploading AAB: ${aabInfo.filePath}...`);
-            const uploadBundleResponse = await androidPublisherClient.edits.bundles.upload({
+            const uploadBundleResponse = await uploadWithProgress(aabInfo.filePath, body => androidPublisherClient.edits.bundles.upload({
                 auth: auth,
                 editId: editId,
                 packageName: aabInfo.packageName,
                 media: {
                     mimeType: 'application/octet-stream',
-                    body: external_fs_.createReadStream(aabInfo.filePath),
+                    body,
                 }
-            });
+            }));
             if (!uploadBundleResponse.ok)
                 throw new Error(`Failed to upload AAB ${aabInfo.filePath}: ${uploadBundleResponse.statusText}`);
             if (!uploadBundleResponse.data.versionCode)
