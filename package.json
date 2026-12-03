@@ -25,14 +25,18 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
-    "@vercel/ncc": "^0.45.0",
+    "esbuild": "^0.28.2",
     "shx": "^0.4.0",
-    "typescript": "^6.0.3"
+    "typescript": "^7.0.2"
   },
   "scripts": {
     "build": "npm run clean && npm run bundle",
-    "bundle": "ncc build src/index.ts -o dist --source-map --license licenses.txt",
+    "bundle": "esbuild src/index.ts --bundle --platform=node --target=node24 --format=cjs --outfile=dist/index.js --sourcemap --log-level=warning",
     "clean": "npm install && shx rm -rf dist/ out/ node_modules/ && npm ci",
-    "test": "node --test \"tests/**/*.test.mts\""
+    "test": "node --test \"tests/**/*.test.mts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }
