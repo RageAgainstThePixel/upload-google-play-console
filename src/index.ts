@@ -182,7 +182,7 @@ const main = async () => {
                 const expansionFileType = getExpansionFileType(obbPath);
 
                 if (!expansionFileType) {
-                    throw new Error(`OBB expansion file is neither prefixed with main nor patch: ${obbPath}`);
+                    throw new Error(`OBB expansion file is named neither main.* or *.main.obb nor patch.* or *.patch.obb:${obbPath}`);
                 }
 
                 try {

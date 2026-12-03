@@ -68361,10 +68361,10 @@ function parseInAppUpdatePriority(input) {
 }
 function getExpansionFileType(filePath) {
     const fileName = external_path_.basename(filePath).toLowerCase();
-    if (fileName.startsWith('main.')) {
+    if (fileName.startsWith('main.') || fileName.endsWith('.main.obb')) {
         return 'main';
     }
-    if (fileName.startsWith('patch.')) {
+    if (fileName.startsWith('patch.') || fileName.endsWith('.patch.obb')) {
         return 'patch';
     }
     return null;
@@ -68528,7 +68528,7 @@ const main = async () => {
             for (const obbPath of expansionFiles) {
                 const expansionFileType = getExpansionFileType(obbPath);
                 if (!expansionFileType) {
-                    throw new Error(`OBB expansion file is neither prefixed with main nor patch: ${obbPath}`);
+                    throw new Error(`OBB expansion file is named neither main.* or *.main.obb nor patch.* or *.patch.obb:${obbPath}`);
                 }
                 try {
                     info(`Uploading expansion file: [${expansionFileType}] ${obbPath}...`);

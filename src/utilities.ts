@@ -29,15 +29,16 @@ export function parseInAppUpdatePriority(input: string): number {
 }
 
 /**
- * Gets the expansion file type from the prefix of an OBB's file name.
+ * Gets the expansion file type from an OBB's file name: Google's `main.<versionCode>.<package>.obb`,
+ * or Unity's split application binary `<name>.main.obb`.
  * @param filePath the path to the OBB
- * @returns the expansion file type, or null if the file name has neither prefix
+ * @returns the expansion file type, or null if the file name is in neither form
  */
 export function getExpansionFileType(filePath: string): 'main' | 'patch' | null {
     const fileName = path.basename(filePath).toLowerCase();
 
-    if (fileName.startsWith('main.')) { return 'main'; }
-    if (fileName.startsWith('patch.')) { return 'patch'; }
+    if (fileName.startsWith('main.') || fileName.endsWith('.main.obb')) { return 'main'; }
+    if (fileName.startsWith('patch.') || fileName.endsWith('.patch.obb')) { return 'patch'; }
     return null;
 }
 

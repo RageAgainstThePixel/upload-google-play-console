@@ -45,8 +45,14 @@ describe('getExpansionFileType', () => {
         assert.equal(getExpansionFileType('/build/patch/main.42.com.domain.app.obb'), 'main');
     });
 
+    it('reads the type from a Unity split application binary name', () => {
+        assert.equal(getExpansionFileType('/build/Android/mygame.main.obb'), 'main');
+        assert.equal(getExpansionFileType('/build/Android/MyGame.Patch.obb'), 'patch');
+    });
+
     it('returns null without a prefix', () => {
         assert.equal(getExpansionFileType('/build/main/com.domain.app.obb'), null);
+        assert.equal(getExpansionFileType('/build/mygame.mainland.obb'), null);
     });
 });
 
