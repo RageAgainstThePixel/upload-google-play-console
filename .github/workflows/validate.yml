@@ -16,6 +16,23 @@ jobs:
       pull-requests: read
     # docs-only pull requests skip validation; validate-result still reports for them
     uses: RageAgainstThePixel/workflows/.github/workflows/detect-changes.yml@main
+  unit-tests:
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        shell: bash
+      - run: npm test
+        shell: bash
   build-and-publish:
     needs: changes
     if: ${{ needs.changes.outputs.code == 'true' && github.event.pull_request.draft == false }}
@@ -33,7 +50,7 @@ jobs:
       - name: Free Disk Space
         id: free-disk-space
         background: true
-        uses: endersonmenezes/free-disk-space@8b8cd4e2277836962939a8f3b4ea0ee4bc006156 # v4.0.1
+        uses: endersonmenezes/free-disk-space@24d3e2af1fe79ccdde8844605337a8835e20d012 # v4.1.0
         with:
           remove_android: true
           remove_dotnet: false
@@ -93,7 +110,7 @@ jobs:
           distribution: temurin
           java-version: 21
       # pull requests only build: unmerged code must not get the Google credentials or commit a release
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      - uses: google-github-actions/auth@v3
         if: vars.PLAY_UPLOAD_ENABLED == 'true' && github.ref == 'refs/heads/main'
         id: auth
         with:
@@ -107,7 +124,7 @@ jobs:
           status: completed
   # the one required check: passes when every job passed, or was skipped for a draft or a docs-only change
   validate-result:
-    needs: [changes, build-and-publish]
+    needs: [changes, unit-tests, build-and-publish]
     if: always()
     runs-on: ubuntu-slim
     timeout-minutes: 5

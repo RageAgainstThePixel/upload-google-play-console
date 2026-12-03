@@ -20,11 +20,11 @@
     "@actions/github": "^9.1.1",
     "@actions/io": "^3.0.2",
     "@actions/tool-cache": "^4.0.0",
-    "@googleapis/androidpublisher": "^42.3.0",
-    "glob": "^14.0.4"
+    "@googleapis/androidpublisher": "^42.3.1",
+    "glob": "^15.0.0"
   },
   "devDependencies": {
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "@vercel/ncc": "^0.45.0",
     "shx": "^0.4.0",
     "typescript": "^6.0.3"
