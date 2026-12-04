@@ -21,7 +21,8 @@
     "@actions/io": "^3.0.2",
     "@actions/tool-cache": "^4.0.0",
     "@googleapis/androidpublisher": "^42.3.1",
-    "glob": "^15.0.0"
+    "glob": "^15.0.0",
+    "minimatch": "^11.0.10"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
@@ -31,7 +32,7 @@
   },
   "scripts": {
     "build": "npm run clean && npm run bundle",
-    "bundle": "esbuild src/index.ts --bundle --platform=node --target=node24 --format=cjs --outfile=dist/index.js --sourcemap --metafile=dist/meta.json --log-level=warning && node scripts/licenses.cjs",
+    "bundle": "tsc --noEmit && node scripts/bundle.cjs",
     "clean": "npm install && shx rm -rf dist/ out/ node_modules/ && npm ci",
     "test": "node --test \"tests/**/*.test.mts\"",
     "typecheck": "tsc --noEmit"
