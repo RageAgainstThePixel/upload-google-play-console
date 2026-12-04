@@ -11939,7 +11939,7 @@ var require_util2 = __commonJS({
     exports2.isFromJsonWarningSuppressed = isFromJsonWarningSuppressed;
     exports2.suppressFromJsonWarning = suppressFromJsonWarning;
     var fs8 = require("fs");
-    var os9 = require("os");
+    var os10 = require("os");
     var path9 = require("path");
     var WELL_KNOWN_CERTIFICATE_CONFIG_FILE = "certificate_config.json";
     var CLOUDSDK_CONFIG_DIRECTORY = "gcloud";
@@ -12037,7 +12037,7 @@ var require_util2 = __commonJS({
       return path9.join(configDir, WELL_KNOWN_CERTIFICATE_CONFIG_FILE);
     }
     function _isWindows() {
-      return os9.platform().startsWith("win");
+      return os10.platform().startsWith("win");
     }
     var adcWarningSuppressionDepth = 0;
     var fromJsonWarningSuppressionDepth = 0;
@@ -17449,7 +17449,7 @@ var require_googleauth = __commonJS({
     var fs8 = require("fs");
     var gaxios_1 = require_src2();
     var gcpMetadata = require_src4();
-    var os9 = require("os");
+    var os10 = require("os");
     var path9 = require("path");
     var crypto_1 = require_crypto3();
     var computeclient_1 = require_computeclient();
@@ -17971,7 +17971,7 @@ var require_googleauth = __commonJS({
        * @api private
        */
       _isWindows() {
-        const sys = os9.platform();
+        const sys = os10.platform();
         if (sys && sys.length >= 3) {
           if (sys.substring(0, 3).toLowerCase() === "win") {
             return true;
@@ -59193,52 +59193,144 @@ Ue.glob = Ue;
 
 // src/glob.ts
 var fs6 = __toESM(require("fs"));
+var os8 = __toESM(require("os"));
 var path6 = __toESM(require("path"));
 async function create(patterns, options = {}) {
   return { glob: () => match(patterns, options) };
 }
+var windows = process.platform === "win32";
 async function match(patterns, options) {
   const lines = patterns.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length > 0 && !line.startsWith("#"));
-  const include = lines.filter((line) => !line.startsWith("!"));
-  const ignore = lines.filter((line) => line.startsWith("!")).map((line) => line.substring(1).trim());
-  if (include.length === 0) {
+  if (!lines.some((line) => !line.startsWith("!"))) {
     return [];
   }
   const matchDirectories = options.matchDirectories ?? true;
   const implicitDescendants = options.implicitDescendants ?? true;
-  const globOptions = {
-    absolute: true,
-    dot: true,
-    ignore: ignore.flatMap((pattern) => [pattern, `${pattern}/**`]),
-    // backslashes are path separators on Windows, as in @actions/glob
-    windowsPathsNoEscape: true
-  };
-  const found = new Set(await Ue(include, globOptions));
-  if (implicitDescendants) {
-    for (const descendant of await Ue(include.map((pattern) => `${pattern}/**`), globOptions)) {
-      found.add(descendant);
+  const follow = options.followSymbolicLinks ?? true;
+  const found = /* @__PURE__ */ new Map();
+  for (const line of lines) {
+    const exclude = line.startsWith("!");
+    const pattern = expandHome(exclude ? line.substring(1).trim() : line);
+    for (const file of await expand2(pattern, implicitDescendants, follow)) {
+      const key = windows ? file.toLowerCase() : file;
+      if (exclude) {
+        found.delete(key);
+      } else if (!found.has(key)) {
+        found.set(key, file);
+      }
     }
   }
   const results = [];
-  for (const file of found) {
-    if (!matchDirectories) {
-      try {
-        if ((await fs6.promises.stat(file)).isDirectory()) {
-          continue;
-        }
-      } catch {
-        continue;
-      }
+  for (const file of found.values()) {
+    let stats;
+    try {
+      stats = follow ? await fs6.promises.stat(file) : await fs6.promises.lstat(file);
+    } catch {
+      continue;
     }
-    results.push(path6.resolve(file));
+    if (!matchDirectories && stats.isDirectory()) {
+      continue;
+    }
+    results.push(file);
   }
   return results.sort();
+}
+function expandHome(pattern) {
+  if (pattern !== "~" && !pattern.startsWith("~/") && !(windows && pattern.startsWith("~\\"))) {
+    return pattern;
+  }
+  return W(os8.homedir(), { windowsPathsNoEscape: windows }) + pattern.substring(1);
+}
+async function expand2(pattern, implicitDescendants, follow) {
+  const globOptions = {
+    absolute: true,
+    dot: true,
+    follow,
+    nobrace: true,
+    noext: true,
+    nocase: windows,
+    windowsPathsNoEscape: windows,
+    // following links, the search doesn't descend into a link back to one of its own parents, as in @actions/glob
+    ignore: follow ? cycleGuard() : void 0
+  };
+  const searchPatterns = implicitDescendants ? [pattern, `${pattern}/**`] : [pattern];
+  const matches = (await Ue(searchPatterns, globOptions)).map((file) => path6.resolve(file));
+  if (follow) {
+    return matches;
+  }
+  const root = literalRoot(pattern);
+  const results = [];
+  for (const file of matches) {
+    if (!await underSymlink(root, file)) {
+      results.push(file);
+    }
+  }
+  return results;
+}
+function cycleGuard() {
+  const realpaths = /* @__PURE__ */ new Map();
+  const realpath = (walked) => {
+    if (!realpaths.has(walked)) {
+      const real = walked.realpathSync()?.fullpath() ?? null;
+      realpaths.set(walked, real && windows ? real.toLowerCase() : real);
+    }
+    return realpaths.get(walked);
+  };
+  return {
+    ignored: () => false,
+    childrenIgnored: (walked) => {
+      const own = realpath(walked);
+      if (!own) {
+        return false;
+      }
+      for (let parent = walked.parent; parent; parent = parent.parent) {
+        if (realpath(parent) === own) {
+          return true;
+        }
+      }
+      return false;
+    }
+  };
+}
+function parentChain(root, file) {
+  const relative3 = path6.relative(root, file);
+  if (relative3 === "" || relative3.startsWith("..") || path6.isAbsolute(relative3)) {
+    return [];
+  }
+  const chain = [root];
+  for (const segment of relative3.split(path6.sep).slice(0, -1)) {
+    chain.push(path6.join(chain[chain.length - 1], segment));
+  }
+  return chain;
+}
+function literalRoot(pattern) {
+  const segments = pattern.split(windows ? /[\\/]/ : /\//);
+  const literal = [];
+  for (const segment of segments) {
+    if (ee(segment, { nobrace: true, noext: true, windowsPathsNoEscape: windows })) {
+      break;
+    }
+    literal.push(segment);
+  }
+  return path6.resolve(G(literal.join("/") || ".", { windowsPathsNoEscape: windows }));
+}
+async function underSymlink(root, file) {
+  for (const directory of parentChain(root, file)) {
+    try {
+      if ((await fs6.promises.lstat(directory)).isSymbolicLink()) {
+        return true;
+      }
+    } catch {
+      return true;
+    }
+  }
+  return false;
 }
 
 // src/index.ts
 var path8 = __toESM(require("path"));
 var fs7 = __toESM(require("fs"));
-var os8 = __toESM(require("os"));
+var os9 = __toESM(require("os"));
 
 // src/package-info.ts
 var PackageInfo = class {
@@ -59801,7 +59893,7 @@ ${JSON.stringify(latestRelease.data, null, 2)}`);
   if (!jarFile) {
     throw new Error(`Failed to find bundletool jar file in manifest release from ${latestRelease.data.url}`);
   }
-  const tempDir = process.env.RUNNER_TEMP ?? os8.tmpdir();
+  const tempDir = process.env.RUNNER_TEMP ?? os9.tmpdir();
   const shimDir = path8.join(tempDir, ".bundletool");
   await mkdirP(shimDir);
   const isWindows = process.platform === "win32";
