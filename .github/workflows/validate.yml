@@ -18,7 +18,7 @@ jobs:
     uses: RageAgainstThePixel/workflows/.github/workflows/detect-changes.yml@main
   unit-tests:
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' }}
+    if: ${{ needs.changes.outputs.code == 'true' && github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

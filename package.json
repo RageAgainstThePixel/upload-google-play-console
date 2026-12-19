@@ -1,6 +1,6 @@
 {
   "name": "upload-google-play-console",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "A Github action to upload abb/apk and build metadata artifacts to the Google Play Console",
   "author": "RageAgainstThePixel",
   "license": "MIT",
@@ -20,20 +20,20 @@
     "@actions/github": "^9.1.1",
     "@actions/io": "^3.0.2",
     "@actions/tool-cache": "^4.0.0",
-    "@googleapis/androidpublisher": "^42.3.1",
-    "glob": "^15.0.0",
-    "minimatch": "^11.0.10"
+    "@googleapis/androidpublisher": "^42.5.0",
+    "glob": "^15.0.9",
+    "minimatch": "^11.0.19"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "esbuild": "^0.28.2",
     "shx": "^0.4.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "scripts": {
     "build": "npm run clean && npm run bundle",
     "bundle": "tsc --noEmit && node scripts/bundle.cjs",
-    "clean": "npm install && shx rm -rf dist/ out/ node_modules/ && npm ci",
+    "clean": "npm install && npm update && shx rm -rf dist/ out/ node_modules/ && npm ci",
     "test": "node --test \"tests/**/*.test.mts\"",
     "typecheck": "tsc --noEmit"
   },
