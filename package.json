@@ -22,7 +22,7 @@
     "@actions/tool-cache": "^4.0.0",
     "@googleapis/androidpublisher": "^42.5.0",
     "glob": "^15.0.9",
-    "minimatch": "^11.0.19"
+    "minimatch": "^11.0.31"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
